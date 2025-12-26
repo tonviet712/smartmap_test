@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Mapbox Image Icon and Circle with Overlap Control</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<script src="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.js"></script>
+<link href="https://api.mapbox.com/mapbox-gl-js/v2.15.0/mapbox-gl.css" rel="stylesheet" />
+<style>
+  body { margin: 0; padding: 0; }
+  #map { position: absolute; top: 0; bottom: 0; width: 100%; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+mapboxgl.accessToken = 'pk.eyJ1IjoiYXRzdXNoaWl0byIsImEiOiJja2l0bTJtMjMwZGFyMnFwaHduM3pxZ3A0In0.4EjnxGImDfjavAoymjWtxQ';
+
+const map = new mapboxgl.Map({
+  container: 'map',
+  style: 'mapbox://styles/mapbox/streets-v12',
+  center: [139.767, 35.681],
+  zoom: 14
+});
+
+map.on('load', () => {
+  // Compose icon: white rounded rectangle background + rounded rectangle-clipped photo
+  const composeIcon = async (imageElement) => {
+    const canvasSize = 80;
+    const padding = 4;
+    const cornerRadius = 12;
+    const photoPadding = 8;
+    const photoSize = canvasSize - (padding * 2) - photoPadding;
+
+    const canvas = (typeof OffscreenCanvas !== 'undefined')
+      ? new OffscreenCanvas(canvasSize, canvasSize)
+      : document.createElement('canvas');
+    canvas.width = canvasSize;
+    canvas.height = canvasSize;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Failed to get canvas context');
+
+    // Helper function to draw rounded rectangle
+    const drawRoundedRect = (x, y, width, height, radius) => {
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + width - radius, y);
+      ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+      ctx.lineTo(x + width, y + height - radius);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+      ctx.lineTo(x + radius, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+    };
+
+    // White rounded rectangle background
+    ctx.clearRect(0, 0, canvasSize, canvasSize);
+    ctx.fillStyle = '#FFFFFF';
+    drawRoundedRect(padding, padding, canvasSize - (padding * 2), canvasSize - (padding * 2), cornerRadius);
+    ctx.fill();
+
+    // Rounded rectangle photo
+    const dx = (canvasSize - photoSize) / 2;
+    const dy = (canvasSize - photoSize) / 2;
+    ctx.save();
+    drawRoundedRect(dx, dy, photoSize, photoSize, cornerRadius - 2);
+    ctx.clip();
+    ctx.drawImage(imageElement, dx, dy, photoSize, photoSize);
+    ctx.restore();
+
+    return ctx.getImageData(0, 0, canvasSize, canvasSize);
+  };
+  // --- Spot data (20 features) ---
+  const spots = {
+    "type": "FeatureCollection",
+    "features": [
+      { "type": "Feature", "properties": { "id": 1, "title": "スポット1 (p:1)", "priority": 1 }, "geometry": { "type": "Point", "coordinates": [139.7670, 35.6810] } },
+      { "type": "Feature", "properties": { "id": 2, "title": "スポット2 (p:2)", "priority": 2 }, "geometry": { "type": "Point", "coordinates": [139.7680, 35.6812] } },
+      { "type": "Feature", "properties": { "id": 3, "title": "スポット3 (p:3)", "priority": 3 }, "geometry": { "type": "Point", "coordinates": [139.7660, 35.6808] } },
+      { "type": "Feature", "properties": { "id": 4, "title": "スポット4 (p:4)", "priority": 4 }, "geometry": { "type": "Point", "coordinates": [139.7690, 35.6815] } },
+      { "type": "Feature", "properties": { "id": 5, "title": "スポット5 (p:5)", "priority": 5 }, "geometry": { "type": "Point", "coordinates": [139.7655, 35.6812] } },
+      { "type": "Feature", "properties": { "id": 6, "title": "スポット6 (p:6)", "priority": 6 }, "geometry": { "type": "Point", "coordinates": [139.7700, 35.6818] } },
+      { "type": "Feature", "properties": { "id": 7, "title": "スポット7 (p:7)", "priority": 7 }, "geometry": { "type": "Point", "coordinates": [139.7645, 35.6809] } },
+      { "type": "Feature", "properties": { "id": 8, "title": "スポット8 (p:8)", "priority": 8 }, "geometry": { "type": "Point", "coordinates": [139.7710, 35.6820] } },
+      { "type": "Feature", "properties": { "id": 9, "title": "スポット9 (p:9)", "priority": 9 }, "geometry": { "type": "Point", "coordinates": [139.7635, 35.6811] } },
+      { "type": "Feature", "properties": { "id": 10, "title": "スポット10 (p:10)", "priority": 10 }, "geometry": { "type": "Point", "coordinates": [139.7720, 35.6823] } },
+      { "type": "Feature", "properties": { "id": 11, "title": "スポット11 (p:11)", "priority": 11 }, "geometry": { "type": "Point", "coordinates": [139.7675, 35.6805] } },
+      { "type": "Feature", "properties": { "id": 12, "title": "スポット12 (p:12)", "priority": 12 }, "geometry": { "type": "Point", "coordinates": [139.7685, 35.6807] } },
+      { "type": "Feature", "properties": { "id": 13, "title": "スポット13 (p:13)", "priority": 13 }, "geometry": { "type": "Point", "coordinates": [139.7665, 35.6817] } },
+      { "type": "Feature", "properties": { "id": 14, "title": "スポット14 (p:14)", "priority": 14 }, "geometry": { "type": "Point", "coordinates": [139.7695, 35.6819] } },
+      { "type": "Feature", "properties": { "id": 15, "title": "スポット15 (p:15)", "priority": 15 }, "geometry": { "type": "Point", "coordinates": [139.7650, 35.6803] } },
+      { "type": "Feature", "properties": { "id": 16, "title": "スポット16 (p:16)", "priority": 16 }, "geometry": { "type": "Point", "coordinates": [139.7705, 35.6825] } },
+      { "type": "Feature", "properties": { "id": 17, "title": "スポット17 (p:17)", "priority": 17 }, "geometry": { "type": "Point", "coordinates": [139.7640, 35.6806] } },
+      { "type": "Feature", "properties": { "id": 18, "title": "スポット18 (p:18)", "priority": 18 }, "geometry": { "type": "Point", "coordinates": [139.7715, 35.6827] } },
+      { "type": "Feature", "properties": { "id": 19, "title": "スポット19 (p:19)", "priority": 19 }, "geometry": { "type": "Point", "coordinates": [139.7630, 35.6808] } },
+      { "type": "Feature", "properties": { "id": 20, "title": "スポット20 (p:20)", "priority": 20 }, "geometry": { "type": "Point", "coordinates": [139.7725, 35.6830] } }
+    ]
+  };
+
+  // Create source and layers first (icons are lazy-loaded later)
+  map.addSource('spots', { type: 'geojson', data: spots });
+
+      // Layer 1: background circle (renders first)
+      map.addLayer({
+        id: 'spots-circle',
+        type: 'circle',
+        source: 'spots',
+        layout: {
+          "circle-sort-key": ["get", "priority"]
+        },
+        paint: {
+          "circle-radius": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            14, 3,
+            18, 3
+          ],
+          "circle-color": [
+            "interpolate",
+            ["linear"],
+            ["get", "priority"],
+            1, '#FF5733',
+            10, '#33FF57',
+            20, '#337AFF'
+          ],
+          "circle-opacity": 0.8,
+          "circle-stroke-color": "#fff",
+          "circle-stroke-width": 2
+        }
+      });
+
+      // Layer 2: image icon and text label
+      map.addLayer({
+        id: 'spots-symbol',
+        type: 'symbol',
+        source: 'spots',
+        layout: {
+          "icon-image": ["concat", "spot-", ["get", "id"]],
+          "icon-size": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            14, 0.6,
+            16, 0.4
+          ],
+          "icon-offset": [0, -40], 
+          "icon-allow-overlap": false,
+          "text-field": ["get", "title"],
+          "text-size": 12,
+          "text-offset": [0, 1.5],
+          "text-allow-overlap": false,
+          // Control rendering order together with circle-sort-key
+          "symbol-sort-key": ["get", "priority"]
+        },
+        paint: {
+          "text-color": "#111",
+          "text-halo-color": "#fff",
+          "text-halo-width": 2
+        }
+      });
+      
+      // --- Viewport-based lazy loading ---
+      const loadedIds = new Set();
+      const enqueuedIds = new Set();
+      const queue = [];
+      let inFlight = 0;
+      const MAX_CONCURRENCY = 4;
+
+      function getVisibleIds() {
+        const b = map.getBounds();
+        const west = b.getWest();
+        const south = b.getSouth();
+        const east = b.getEast();
+        const north = b.getNorth();
+        const ids = [];
+        for (const f of spots.features) {
+          const [lng, lat] = f.geometry.coordinates;
+          if (lng >= west && lng <= east && lat >= south && lat <= north) {
+            ids.push(f.properties.id);
+          }
+        }
+        return ids;
+      }
+
+      function enqueue(id) {
+        if (loadedIds.has(id) || enqueuedIds.has(id)) return;
+        enqueuedIds.add(id);
+        queue.push(id);
+        processQueue();
+      }
+
+      function processQueue() {
+        while (inFlight < MAX_CONCURRENCY && queue.length) {
+          const id = queue.shift();
+          loadOne(id);
+        }
+      }
+
+      function loadOne(id) {
+        inFlight++;
+        const imageUrl = `https://picsum.photos/60/60?random=${id}`;
+        const imageId = `spot-${id}`;
+        if (map.hasImage(imageId)) {
+          loadedIds.add(id);
+          inFlight--;
+          processQueue();
+          return;
+        }
+        map.loadImage(imageUrl, async (error, img) => {
+          try {
+            if (error) throw error;
+            const imageData = await composeIcon(img);
+            if (!map.hasImage(imageId)) {
+              map.addImage(imageId, imageData, { pixelRatio: 1 });
+            }
+            loadedIds.add(id);
+          } catch (e) {
+            console.error('Failed to load icon for id', id, e);
+          } finally {
+            inFlight--;
+            processQueue();
+          }
+        });
+      }
+
+      function schedule() {
+        const ids = getVisibleIds();
+        for (const id of ids) enqueue(id);
+      }
+
+      map.once('idle', schedule);
+      map.on('moveend', schedule);
+      map.on('zoomend', schedule);
+
+    });
+</script>
+</body>
+</html>
