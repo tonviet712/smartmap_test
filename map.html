@@ -24,19 +24,40 @@ const map = new mapboxgl.Map({
 });
 
 map.on('load', () => {
+  // Create Dot SDF for collision handling
+  const createDotImage = () => {
+    const size = 64;
+    const radius = 24;
+    const canvas = (typeof OffscreenCanvas !== 'undefined')
+      ? new OffscreenCanvas(size, size)
+      : document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(size/2, size/2, radius, 0, Math.PI * 2);
+    ctx.fill();
+    
+    return ctx.getImageData(0, 0, size, size);
+  };
+  map.addImage('dot-sdf', createDotImage(), { sdf: true });
+
   // Compose icon: white rounded rectangle background + rounded rectangle-clipped photo
   const composeIcon = async (imageElement) => {
-    const canvasSize = 80;
+    const iconSize = 80;
+    const collisionHeight = 140; // Extend height to cover anchor point (0,0) for collision
     const padding = 4;
     const cornerRadius = 12;
     const photoPadding = 8;
-    const photoSize = canvasSize - (padding * 2) - photoPadding;
+    const photoSize = iconSize - (padding * 2) - photoPadding;
 
     const canvas = (typeof OffscreenCanvas !== 'undefined')
-      ? new OffscreenCanvas(canvasSize, canvasSize)
+      ? new OffscreenCanvas(iconSize, collisionHeight)
       : document.createElement('canvas');
-    canvas.width = canvasSize;
-    canvas.height = canvasSize;
+    canvas.width = iconSize;
+    canvas.height = collisionHeight;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Failed to get canvas context');
 
@@ -55,22 +76,22 @@ map.on('load', () => {
       ctx.closePath();
     };
 
-    // White rounded rectangle background
-    ctx.clearRect(0, 0, canvasSize, canvasSize);
+    // White rounded rectangle background (top part only)
+    ctx.clearRect(0, 0, iconSize, collisionHeight);
     ctx.fillStyle = '#FFFFFF';
-    drawRoundedRect(padding, padding, canvasSize - (padding * 2), canvasSize - (padding * 2), cornerRadius);
+    drawRoundedRect(padding, padding, iconSize - (padding * 2), iconSize - (padding * 2), cornerRadius);
     ctx.fill();
 
     // Rounded rectangle photo
-    const dx = (canvasSize - photoSize) / 2;
-    const dy = (canvasSize - photoSize) / 2;
+    const dx = (iconSize - photoSize) / 2;
+    const dy = (iconSize - photoSize) / 2;
     ctx.save();
     drawRoundedRect(dx, dy, photoSize, photoSize, cornerRadius - 2);
     ctx.clip();
     ctx.drawImage(imageElement, dx, dy, photoSize, photoSize);
     ctx.restore();
 
-    return ctx.getImageData(0, 0, canvasSize, canvasSize);
+    return ctx.getImageData(0, 0, iconSize, collisionHeight);
   };
   // --- Spot data (20 features) ---
   const spots = {
@@ -102,37 +123,8 @@ map.on('load', () => {
   // Create source and layers first (icons are lazy-loaded later)
   map.addSource('spots', { type: 'geojson', data: spots });
 
-      // Layer 1: background circle (renders first)
-      map.addLayer({
-        id: 'spots-circle',
-        type: 'circle',
-        source: 'spots',
-        layout: {
-          "circle-sort-key": ["get", "priority"]
-        },
-        paint: {
-          "circle-radius": [
-            "interpolate",
-            ["linear"],
-            ["zoom"],
-            14, 3,
-            18, 3
-          ],
-          "circle-color": [
-            "interpolate",
-            ["linear"],
-            ["get", "priority"],
-            1, '#FF5733',
-            10, '#33FF57',
-            20, '#337AFF'
-          ],
-          "circle-opacity": 0.8,
-          "circle-stroke-color": "#fff",
-          "circle-stroke-width": 2
-        }
-      });
-
-      // Layer 2: image icon and text label
+      // Layer 1: image icon and text label (Main Symbol)
+      // Added first to have priority in collision detection (bottom layer wins)
       map.addLayer({
         id: 'spots-symbol',
         type: 'symbol',
@@ -146,19 +138,51 @@ map.on('load', () => {
             14, 0.6,
             16, 0.4
           ],
-          "icon-offset": [0, -40], 
+          "icon-offset": [
+            "interpolate",
+            ["linear"],
+            ["zoom"],
+            14, [0, -22],
+            16, [0, -28]
+          ],
           "icon-allow-overlap": false,
           "text-field": ["get", "title"],
           "text-size": 12,
           "text-offset": [0, 1.5],
           "text-allow-overlap": false,
-          // Control rendering order together with circle-sort-key
           "symbol-sort-key": ["get", "priority"]
         },
         paint: {
           "text-color": "#111",
           "text-halo-color": "#fff",
           "text-halo-width": 2
+        }
+      });
+
+      // Layer 2: Dot Symbol (replaces Circle)
+      // Added second, so it yields to Layer 1 if they collide
+      map.addLayer({
+        id: 'spots-dot-symbol',
+        type: 'symbol',
+        source: 'spots',
+        layout: {
+          "icon-image": "dot-sdf",
+          "icon-size": 0.125, // Matches 6px diameter (48px src * 0.125)
+          "icon-allow-overlap": false,
+          "symbol-sort-key": ["get", "priority"]
+        },
+        paint: {
+          "icon-color": [
+            "interpolate",
+            ["linear"],
+            ["get", "priority"],
+            1, '#FF5733',
+            10, '#33FF57',
+            20, '#337AFF'
+          ],
+          "icon-opacity": 0.8,
+          "icon-halo-color": "#fff",
+          "icon-halo-width": 2
         }
       });
       
